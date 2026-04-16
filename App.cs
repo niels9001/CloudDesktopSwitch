@@ -135,7 +135,11 @@ internal sealed class App : ApplicationContext
     private void OnRefresh(object? sender, EventArgs e)
     {
         _watcher.Refresh();
-        _trayIcon.ShowBalloonTip(1500, "CloudDesktopSwitch", "Scanning for RDP sessions...", ToolTipIcon.Info);
+        var sessions = _watcher.ActiveSessions;
+        var msg = sessions.Count == 0
+            ? "No RDP sessions found."
+            : $"Found {sessions.Count} session(s):\n{string.Join("\n", sessions.Select(s => $"  {s.ProcessName}: \"{s.WindowTitle}\""))}";
+        _trayIcon.ShowBalloonTip(3000, "CloudDesktopSwitch", msg, ToolTipIcon.Info);
     }
 
     private void OnExit(object? sender, EventArgs e)

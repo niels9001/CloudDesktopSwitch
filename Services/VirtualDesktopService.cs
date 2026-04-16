@@ -99,7 +99,7 @@ internal sealed class VirtualDesktopService : IDisposable
         {
             desktops.GetAt(i, ref iid, out var obj);
             var vd = (IVirtualDesktop)obj;
-            result.Add((vd.GetId(), vd.GetName() ?? string.Empty, i));
+            result.Add((vd.GetId(), HStringHelper.Read(vd.GetName()), i));
         }
         Marshal.ReleaseComObject(desktops);
 
@@ -134,7 +134,15 @@ internal sealed class VirtualDesktopService : IDisposable
 
         try
         {
-            _managerInternal.SetDesktopName(desktop, name);
+            var hName = HStringHelper.Create(name);
+            try
+            {
+                _managerInternal.SetDesktopName(desktop, hName);
+            }
+            finally
+            {
+                HStringHelper.Delete(hName);
+            }
         }
         catch (Exception ex)
         {
@@ -156,7 +164,7 @@ internal sealed class VirtualDesktopService : IDisposable
         try
         {
             var desktop = _managerInternal!.FindDesktop(ref desktopId);
-            var name = desktop.GetName() ?? string.Empty;
+            var name = HStringHelper.Read(desktop.GetName());
 
             if (!name.StartsWith(OwnedDesktopPrefix))
             {
@@ -221,35 +229,42 @@ internal sealed class VirtualDesktopService : IDisposable
     // ============================================================
 
     /// <summary>
-    /// Moves a window to a specific virtual desktop using the official API.
+    /// Moves a window to a specific virtual desktop.
+    /// Tries the internal API first (works for packaged/UWP apps like Windows App),
+    /// then falls back to the official API.
     /// </summary>
     public bool MoveWindowToDesktop(IntPtr hwnd, Guid desktopId)
     {
         EnsureInitialized();
+
+        // Try internal API first — works for packaged apps like MSRDC
         try
         {
-            _manager!.MoveWindowToDesktop(hwnd, ref desktopId);
-            Trace.WriteLine($"[VirtualDesktopService] Moved window 0x{hwnd:X} to desktop {desktopId}");
-            return true;
-        }
-        catch (COMException)
-        {
-            // Fallback: use the internal API with IApplicationView
-            try
+            if (_viewCollection is not null)
             {
-                if (_viewCollection is null) return false;
-
                 _viewCollection.GetViewForHwnd(hwnd, out var view);
                 var desktop = _managerInternal!.FindDesktop(ref desktopId);
                 _managerInternal.MoveViewToDesktop(view, desktop);
                 Trace.WriteLine($"[VirtualDesktopService] Moved window 0x{hwnd:X} to desktop {desktopId} (via view)");
                 return true;
             }
-            catch (Exception ex)
-            {
-                Trace.WriteLine($"[VirtualDesktopService] Failed to move window: {ex.Message}");
-                return false;
-            }
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[VirtualDesktopService] Internal move failed: {ex.Message}, trying official API...");
+        }
+
+        // Fallback: official IVirtualDesktopManager API
+        try
+        {
+            _manager!.MoveWindowToDesktop(hwnd, ref desktopId);
+            Trace.WriteLine($"[VirtualDesktopService] Moved window 0x{hwnd:X} to desktop {desktopId} (via official API)");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"[VirtualDesktopService] Failed to move window: {ex.Message}");
+            return false;
         }
     }
 

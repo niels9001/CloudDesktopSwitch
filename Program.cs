@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using CloudDesktopSwitch;
 
-// Route trace output to console for debugging
-Trace.Listeners.Add(new ConsoleTraceListener());
+// Route trace output to a log file for debugging
+var logPath = Path.Combine(AppContext.BaseDirectory, "clouddesktopswitch.log");
+Trace.Listeners.Add(new TextWriterTraceListener(logPath) { TraceOutputOptions = TraceOptions.DateTime });
+Trace.AutoFlush = true;
+Trace.WriteLine($"=== CloudDesktopSwitch started at {DateTime.Now} ===");
 
 // Prevent multiple instances
 using var mutex = new Mutex(true, "CloudDesktopSwitch-SingleInstance", out bool isNew);
