@@ -38,6 +38,8 @@ internal sealed class App : ApplicationContext
         _contextMenu.Items.Add(_mappingsItem);
         _contextMenu.Items.Add(new ToolStripSeparator());
         _contextMenu.Items.Add(_enableItem);
+        _contextMenu.Items.Add(new ToolStripMenuItem("🔄 Refresh", null, OnRefresh));
+        _contextMenu.Items.Add(new ToolStripSeparator());
         _contextMenu.Items.Add(new ToolStripMenuItem("Exit", null, OnExit));
 
         _contextMenu.Opening += OnMenuOpening;
@@ -128,6 +130,12 @@ internal sealed class App : ApplicationContext
     {
         _enableItem.Checked = !_enableItem.Checked;
         _orchestrator.IsEnabled = _enableItem.Checked;
+    }
+
+    private void OnRefresh(object? sender, EventArgs e)
+    {
+        _watcher.Refresh();
+        _trayIcon.ShowBalloonTip(1500, "CloudDesktopSwitch", "Scanning for RDP sessions...", ToolTipIcon.Info);
     }
 
     private void OnExit(object? sender, EventArgs e)

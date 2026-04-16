@@ -207,6 +207,11 @@ internal sealed class RdpWindowWatcher : IDisposable
     /// <summary>
     /// Full scan of all windows — used for initial detection and periodic reconciliation.
     /// </summary>
+    /// <summary>
+    /// Triggers an immediate full scan for RDP windows.
+    /// </summary>
+    public void Refresh() => FullScan();
+
     private void FullScan()
     {
         var found = new Dictionary<string, (IntPtr hwnd, uint pid, string title, string processName)>();
